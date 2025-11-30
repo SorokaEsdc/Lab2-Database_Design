@@ -1,0 +1,93 @@
+IF OBJECT_ID('order_items', 'U') IS NOT NULL DROP TABLE order_items;
+IF OBJECT_ID('products', 'U') IS NOT NULL DROP TABLE products;
+IF OBJECT_ID('orders', 'U') IS NOT NULL DROP TABLE orders;
+
+CREATE TABLE orders (
+    o_id INT IDENTITY(1,1) PRIMARY KEY,
+    o_date DATE NOT NULL
+);
+
+CREATE TABLE products (
+    p_name VARCHAR(50) NOT NULL PRIMARY KEY,
+    price DECIMAL(10,2) NOT NULL
+);
+
+CREATE TABLE order_items (
+    order_id INT NOT NULL,
+    product_name VARCHAR(50) NOT NULL,
+    amount INT NOT NULL DEFAULT 1 CHECK(amount > 0),
+    PRIMARY KEY(order_id, product_name)
+);
+
+INSERT INTO orders (o_date) 
+VALUES ('2025-11-05'), ('2025-11-12');
+
+INSERT INTO products (p_name, price) 
+VALUES ('p1', 4.10), ('p2', 6.75);
+
+DECLARE @firstOrder INT = (SELECT TOP 1 o_id FROM orders ORDER BY o_id ASC);
+DECLARE @secondOrder INT = (SELECT TOP 1 o_id FROM orders ORDER BY o_id DESC);
+
+INSERT INTO order_items (order_id, product_name) 
+SELECT @firstOrder, 'p1' 
+UNION ALL
+SELECT @firstOrder, 'p2';
+
+INSERT INTO order_items (order_id, product_name, amount)
+SELECT @secondOrder, 'p1', 3
+UNION ALL
+SELECT @secondOrder, 'p2', 5;
+
+ALTER TABLE order_items 
+ADD price DECIMAL(10,2) NOT NULL DEFAULT 0,
+    total DECIMAL(14,2) NOT NULL DEFAULT 0;
+
+UPDATE oi
+SET price = p.price
+FROM order_items oi
+INNER JOIN products p ON oi.product_name = p.p_name;
+
+UPDATE order_items
+SET total = amount * price;
+
+ALTER TABLE order_items
+ADD CONSTRAINT chk_total CHECK (total = amount * price);
+
+UPDATE products 
+SET p_name = 'product1' 
+WHERE p_name = 'p1';
+
+UPDATE order_items 
+SET product_name = 'product1' 
+WHERE product_name = 'p1';
+
+DELETE FROM order_items
+WHERE order_id = @firstOrder AND product_name = 'p2';
+
+DELETE FROM order_items WHERE order_id = @secondOrder;
+DELETE FROM orders WHERE o_id = @secondOrder;
+
+UPDATE products 
+SET price = 5 
+WHERE p_name = 'product1';
+
+UPDATE oi
+SET oi.price = p.price,
+    oi.total = oi.amount * p.price
+FROM order_items oi
+INNER JOIN products p ON oi.product_name = p.p_name
+WHERE p.p_name = 'product1';
+
+INSERT INTO orders (o_date) 
+VALUES (CAST(GETDATE() AS DATE));
+
+DECLARE @newOrder INT = SCOPE_IDENTITY();
+
+INSERT INTO order_items (order_id, product_name, amount, price, total)
+SELECT @newOrder, p_name, 3, price, 3 * price
+FROM products
+WHERE p_name = 'product1';
+
+SELECT * FROM products ORDER BY p_name;
+SELECT * FROM orders ORDER BY o_id;
+SELECT * FROM order_items ORDER BY order_id, product_name;
